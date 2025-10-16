@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Assistant</title>
+    <style>
+        :root {
+            --background-color: #EAEBF0;
+            --bot-bubble-bg: rgba(255, 255, 255, 0.6);
+            --user-bubble-bg: rgba(60, 60, 80, 0.7);
+            --input-area-bg: rgba(210, 210, 220, 0.5);
+            --text-color-primary: #1d1d1f;
+            --text-color-secondary: #f5f5f7;
+        }
+
+        /* Basic reset and box-sizing */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--background-color);
+            background-image: radial-gradient(circle at 50% 0%, rgba(100, 120, 255, 0.15), transparent 50%);
+            background-repeat: no-repeat;
+            display: flex;
+            justify-content: center;
+        }
+
+        #chat-container {
+            width: 100%;
+            max-width: 420px;
+            /* Using 100dvh (dynamic viewport height) makes the container resize
+               correctly when mobile keyboards or browser UI appears/disappears. */
+            height: 100dvh;
+            background-color: transparent;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #chat-window {
+            flex-grow: 1;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* Hides the scrollbar for a cleaner look */
+        #chat-window::-webkit-scrollbar { display: none; }
+        #chat-window { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .message {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            max-width: 85%;
+            /* This ensures that long, unbreakable strings will wrap and not overflow the bubble */
+            overflow-wrap: break-word;
+        }
+
+        .avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background-image: radial-gradient(circle at center, #899FFF, #A8B8FF);
+            filter: blur(6px);
+            flex-shrink: 0;
+        }
+        
+        .message-content {
+            padding: 12px 16px;
+            border-radius: 20px;
+            line-height: 1.5;
+            font-size: 1.05em;
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+        }
+
+        .user-message {
+            align-self: flex-end;
+            background-color: var(--user-bubble-bg);
+            color: var(--text-color-secondary);
+            border-radius: 20px;
+            max-width: 85%;
+            padding: 12px 16px;
+            line-height: 1.5;
+            font-size: 1.05em;
+        }
+
+        .bot-message {
+            align-self: flex-start;
+        }
+        
+        .bot-message .message-content {
+            background-color: var(--bot-bubble-bg);
+            color: var(--text-color-primary);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 20px 20px 20px 5px; /* Creates the "tail" effect */
+        }
+
+        .typing-indicator span {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #999;
+            margin: 0 1px;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1.0); }
+        }
+
+        #chat-form {
+            display: flex;
+            align-items: center;
+            padding: 8px 16px 24px 16px; /* Bottom padding for home indicator on mobile */
+            gap: 12px;
+            margin-top: auto; /* Pushes the form to the bottom */
+        }
+        
+        #input-wrapper {
+            display: flex;
+            align-items: center;
+            flex-grow: 1;
+            padding: 0 16px;
+            border-radius: 24px;
+            background: var(--input-area-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+
+        #chat-input {
+            flex-grow: 1;
+            border: none;
+            background: transparent;
+            padding: 14px 0;
+            font-size: 1em;
+            color: var(--text-color-primary);
+            outline: none;
+        }
+        
+        #chat-input::placeholder {
+            color: #8e8e93;
+        }
+
+        #send-button {
+            background: linear-gradient(45deg, #5D5FEF, #8A7FFF);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            cursor: pointer;
+            font-size: 1.5em;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            transition: transform 0.1s ease;
+        }
+
+        #send-button:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="chat-container">
+        <div id="chat-window">
+             <div class="message bot-message">
+                <div class="avatar"></div>
+                <div class="message-content">
+                    Hi! How can I help you book a slot today?
+                </div>
+            </div>
+             </div>
+        
+        <form id="chat-form">
+            <div id="input-wrapper">
+                 <input type="text" id="chat-input" placeholder="Type a message..." autocomplete="off">
+            </div>
+            <button id="send-button" type="submit">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12.9844 2.18182L14.8182 8.01562L20.652 9.84943L14.8182 11.6832L12.9844 17.517L11.1506 11.6832L5.31682 9.84943L11.1506 8.01562L12.9844 2.18182Z" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M4.09091 16.5455L5.45455 13.0909L9 11.7273L5.45455 10.3636L4.09091 6.90909L2.72727 10.3636L-0.818182 11.7273L2.72727 13.0909L4.09091 16.5455Z" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+            </button>
+        </form>
+    </div>
+
+    <script>
+        const chatWindow = document.getElementById('chat-window');
+        const chatForm = document.getElementById('chat-form');
+        const chatInput = document.getElementById('chat-input');
+        
+        // The URL of your FastAPI backend
+        const apiUrl = 'http://127.0.0.1:8000/chat';
+
+        chatForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const userMessage = chatInput.value.trim();
+            if (!userMessage) return;
+
+            // 1. Display the user's message immediately
+            appendMessage(userMessage, 'user');
+            chatInput.value = '';
+
+            // 2. Show a typing indicator for the bot
+            const typingIndicator = appendTypingIndicator();
+
+            try {
+                // 3. Send the message to the backend
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user: 'WebAppUser', // A static user for simplicity
+                        message: userMessage,
+                    }),
+                });
+
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+
+                const data = await response.json();
+                
+                // 4. Remove typing indicator and show the bot's real message
+                typingIndicator.remove();
+                appendMessage(data.response, 'bot');
+
+            } catch (error) {
+                console.error('Error:', error);
+                typingIndicator.remove();
+                appendMessage('Sorry, I ran into an error. Please try again.', 'bot');
+            }
+        });
+
+        function appendMessage(text, sender) {
+            const messageWrapper = document.createElement('div');
+            messageWrapper.classList.add('message', `${sender}-message`);
+            
+            if (sender === 'bot') {
+                const avatar = document.createElement('div');
+                avatar.className = 'avatar';
+                
+                const messageContent = document.createElement('div');
+                messageContent.className = 'message-content';
+                messageContent.textContent = text;
+                
+                messageWrapper.appendChild(avatar);
+                messageWrapper.appendChild(messageContent);
+            } else {
+                // User message has a simpler structure
+                messageWrapper.textContent = text;
+            }
+            
+            chatWindow.appendChild(messageWrapper);
+            chatWindow.scrollTop = chatWindow.scrollHeight; // Auto-scroll to the bottom
+        }
+
+        function appendTypingIndicator() {
+            const typingElement = document.createElement('div');
+            typingElement.classList.add('message', 'bot-message');
+            
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            
+            const indicatorBubble = document.createElement('div');
+            indicatorBubble.classList.add('message-content', 'typing-indicator');
+            indicatorBubble.innerHTML = '<span></span><span></span><span></span>';
+
+            typingElement.appendChild(avatar);
+            typingElement.appendChild(indicatorBubble);
+            
+            chatWindow.appendChild(typingElement);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+            return typingElement;
+        }
+    </script>
+</body>
+</html>
